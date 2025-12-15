@@ -1,0 +1,206 @@
+// Together Hub - Database Schema
+// Service provider directory for churches and Christian ministries
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User model - synced from Discourse via SSO
+model User {
+  id            String    @id @default(cuid())
+  discourseId   Int       @unique
+  username      String    @unique
+  email         String    @unique
+  name          String?
+  avatar        String?
+  isAdmin       Boolean   @default(false)
+  isModerator   Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Relations
+  createdProviders ServiceProvider[] @relation("CreatedBy")
+  
+  @@index([discourseId])
+  @@index([email])
+}
+
+// Service Provider - core entity
+model ServiceProvider {
+  id               String    @id @default(cuid())
+  name             String
+  slug             String    @unique
+  description      String
+  shortDescription String?
+  
+  // Contact Information
+  email            String?
+  phone            String?
+  website          String?
+  
+  // Social Media
+  facebook         String?
+  twitter          String?
+  instagram        String?
+  linkedin         String?
+  youtube          String?
+  
+  // Organization Details
+  ownerName        String?
+  organizationName String?
+  
+  // Media
+  logo             String?
+  images           String?   // Comma-separated image URLs
+  
+  // Status Flags
+  featured         Boolean   @default(false)
+  verified         Boolean   @default(false)
+  active           Boolean   @default(true)
+  
+  // Metadata
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  createdById      String?
+  
+  // Relations
+  createdBy        User?     @relation("CreatedBy", fields: [createdById], references: [id])
+  categories       ServiceProviderCategory[]
+  locations        ServiceProviderLocation[]
+  specialties      ServiceProviderSpecialty[]
+  denomination     Denomination? @relation(fields: [denominationId], references: [id])
+  denominationId   String?
+  
+  @@index([slug])
+  @@index([name])
+  @@index([featured])
+  @@index([verified])
+  @@index([active])
+  @@index([createdAt])
+}
+
+// Category model
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  description String?
+  icon        String?
+  color       String?   @default("#0088cc")
+  order       Int       @default(0)
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  // Relations
+  providers   ServiceProviderCategory[]
+  
+  @@index([slug])
+  @@index([order])
+}
+
+// Location model (hierarchical: Country > City)
+model Location {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  type        String
+  country     String?
+  city        String?
+  region      String?
+  latitude    Float?
+  longitude   Float?
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  // Relations
+  providers   ServiceProviderLocation[]
+  
+  @@index([slug])
+  @@index([type])
+  @@index([country])
+}
+
+
+
+// Specialty model (specific areas of expertise)
+model Specialty {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  description String?
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  // Relations
+  providers   ServiceProviderSpecialty[]
+  
+  @@index([slug])
+}
+
+// Denomination model
+model Denomination {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  description String?
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  // Relations
+  providers   ServiceProvider[]
+  
+  @@index([slug])
+}
+
+// Junction Tables for Many-to-Many Relationships
+
+model ServiceProviderCategory {
+  id                String          @id @default(cuid())
+  serviceProviderId String
+  categoryId        String
+  createdAt         DateTime        @default(now())
+  
+  serviceProvider   ServiceProvider @relation(fields: [serviceProviderId], references: [id], onDelete: Cascade)
+  category          Category        @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  
+  @@unique([serviceProviderId, categoryId])
+  @@index([serviceProviderId])
+  @@index([categoryId])
+}
+
+model ServiceProviderLocation {
+  id                String          @id @default(cuid())
+  serviceProviderId String
+  locationId        String
+  createdAt         DateTime        @default(now())
+  
+  serviceProvider   ServiceProvider @relation(fields: [serviceProviderId], references: [id], onDelete: Cascade)
+  location          Location        @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  
+  @@unique([serviceProviderId, locationId])
+  @@index([serviceProviderId])
+  @@index([locationId])
+}
+
+model ServiceProviderSpecialty {
+  id                String          @id @default(cuid())
+  serviceProviderId String
+  specialtyId       String
+  createdAt         DateTime        @default(now())
+  
+  serviceProvider   ServiceProvider @relation(fields: [serviceProviderId], references: [id], onDelete: Cascade)
+  specialty         Specialty       @relation(fields: [specialtyId], references: [id], onDelete: Cascade)
+  
+  @@unique([serviceProviderId, specialtyId])
+  @@index([serviceProviderId])
+  @@index([specialtyId])
+}
